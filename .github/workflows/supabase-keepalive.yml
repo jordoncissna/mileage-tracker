@@ -1,0 +1,95 @@
+# Keep the Supabase project awake — and prove it is still locked down.
+#
+# Free Supabase projects pause after about a week with no activity, and a
+# paused project means Milo is simply down until someone restores it by hand.
+# This makes one real database query every three days so that never happens.
+#
+# It needs NO secrets. The anon key is public by design (it ships in the page
+# source) and is read straight out of index.html, so there is exactly one place
+# the key lives and rotating it cannot orphan this workflow.
+#
+# Two things it checks, and the second matters more than the first:
+#   1. The project answers  -> it is awake.
+#   2. An anonymous caller using that public key can read NOTHING from trips
+#      -> row-level security is actually being enforced, not merely configured.
+#      Correct policies on a table with RLS switched off are decorative, and
+#      this is the one test that can tell the difference from outside.
+#
+# CAVEAT worth knowing: GitHub disables scheduled workflows after 60 days with
+# no commits to the repository. If Milo goes properly quiet, this stops too —
+# check the Actions tab, or re-enable it there. The real fix for pausing is a
+# paid Supabase plan; this is insurance for quiet stretches, not a substitute.
+
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: '17 9 */3 * *'   # every third day, 09:17 UTC
+  workflow_dispatch:          # and on demand, from the Actions tab
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the project URL and public key from index.html
+        id: cfg
+        run: |
+          set -euo pipefail
+          URL=$(grep -oE "SUPA_URL = '[^']+'" index.html | head -1 | cut -d"'" -f2)
+          KEY=$(grep -oE "SUPA_KEY *= *'[^']+'" index.html | head -1 | cut -d"'" -f2)
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then
+            echo "::error::Could not find SUPA_URL / SUPA_KEY in index.html"
+            exit 1
+          fi
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "::add-mask::$KEY"
+          echo "key=$KEY" >> "$GITHUB_OUTPUT"
+          echo "Project: $URL"
+
+      - name: Query the database (this is what keeps it awake)
+        id: ping
+        run: |
+          set -uo pipefail
+          URL='${{ steps.cfg.outputs.url }}'
+          KEY='${{ steps.cfg.outputs.key }}'
+          CODE=$(curl -sS -o body.txt -w '%{http_code}' --max-time 30 \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
+            "$URL/rest/v1/trips?select=id&limit=1" || echo 000)
+          echo "HTTP $CODE"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          head -c 300 body.txt || true
+          echo
+
+      - name: The project is awake
+        run: |
+          set -euo pipefail
+          CODE='${{ steps.ping.outputs.code }}'
+          case "$CODE" in
+            200|401|403) echo "Project answered ($CODE) — awake." ;;
+            000) echo "::error::No response at all. The project may be PAUSED, or deleted."; exit 1 ;;
+            *)   echo "::error::Unexpected HTTP $CODE from the project."; exit 1 ;;
+          esac
+
+      - name: Row-level security is still enforced
+        run: |
+          set -euo pipefail
+          CODE='${{ steps.ping.outputs.code }}'
+          # 401/403 means the key was refused outright — also fine, nothing leaked.
+          if [ "$CODE" != "200" ]; then
+            echo "Anonymous read refused with $CODE — nothing exposed."
+            exit 0
+          fi
+          BODY=$(tr -d ' \n\r\t' < body.txt)
+          if [ "$BODY" = "[]" ]; then
+            echo "Anonymous read returned no rows. RLS is enforcing."
+            exit 0
+          fi
+          echo "::error::An anonymous caller just read trip data using the PUBLIC key."
+          echo "::error::Row-level security is NOT protecting public.trips."
+          echo "::error::Run supabase/trips_rls.sql. Do not share the app link until this passes."
+          exit 1
