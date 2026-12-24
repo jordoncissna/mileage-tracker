@@ -57,17 +57,22 @@ jobs:
       - name: Ask the database, up to three times
         id: ping
         run: |
-          set -uo pipefail
+          # GitHub runs this with `bash -e`, so a failing curl would kill the
+          # step before the retries or the diagnosis below ever run. Turn it
+          # off deliberately: here, a non-zero curl IS the signal.
+          set +e
+          set -u
           URL='${{ steps.cfg.outputs.url }}'
           KEY='${{ steps.cfg.outputs.key }}'
           CODE=000; WHY=""
           for ATTEMPT in 1 2 3; do
-            # curl prints 000 itself when it never got a response, so do NOT add
-            # a fallback echo here: the old version did, the two concatenated
-            # into "000000", and the paused branch below could never match it.
+            # curl writes 000 itself via -w when it never got a response, so do
+            # NOT add a fallback echo: the first version did, the two
+            # concatenated into "000000", and the paused branch could never
+            # match it. `|| true` keeps the assignment from tripping -e.
             CODE=$(curl -sS -o body.txt -w '%{http_code}' --max-time 30 \
               -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
-              "$URL/rest/v1/trips?select=id&limit=1" 2>err.txt)
+              "$URL/rest/v1/trips?select=id&limit=1" 2>err.txt) || true
             [ -n "$CODE" ] || CODE=000
             WHY=$(tr -d '\r' < err.txt | tail -1)
             echo "attempt $ATTEMPT: HTTP $CODE ${WHY:+($WHY)}"
