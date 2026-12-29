@@ -309,9 +309,36 @@ window.__clearF();
 window.__renderAnalytics();
 T('bars are keyboard-focusable', $('aChart').innerHTML.indexOf('tabindex="0"') >= 0);
 T('bars carry drill handler', $('aChart').innerHTML.indexOf('drillPeriod(') >= 0);
-T('pace chart draws dashed projection', $('aCum').innerHTML.indexOf('stroke-dasharray') >= 0);
-T('projection labeled ≈$', $('aCum').innerHTML.indexOf('≈$') >= 0);
-T('projected key in legend', $('aCumLegend').innerHTML.indexOf('projected') >= 0);
+// The pace chart projects to year end only while there are months left to
+// project into (`lastA<11`), which is deliberate: in December the running
+// total already IS the year-end figure. These assertions used to run against
+// the real clock, so they passed for eleven months and failed every December
+// — a test that cries wolf one month a year teaches you to ignore red. Pin
+// the clock and check both branches instead.
+function atDate(iso, fn) {
+  const Real = window.Date;
+  const fixed = new Real(iso).getTime();
+  function Fake(...a) { return a.length ? new Real(...a) : new Real(fixed); }
+  Fake.prototype = Real.prototype;
+  Fake.now = () => fixed;
+  Fake.parse = Real.parse; Fake.UTC = Real.UTC;
+  window.Date = Fake;
+  try { return fn(); } finally { window.Date = Real; }
+}
+atDate('2026-06-15T12:00:00Z', () => {
+  window.__renderAnalytics();
+  T('mid-year, the pace chart draws a dashed projection', $('aCum').innerHTML.indexOf('stroke-dasharray') >= 0);
+  T('mid-year, the projection is labelled ≈$', $('aCum').innerHTML.indexOf('≈$') >= 0);
+  T('mid-year, the legend explains the dashed line', $('aCumLegend').innerHTML.indexOf('projected') >= 0);
+});
+atDate('2026-12-29T12:00:00Z', () => {
+  window.__renderAnalytics();
+  T('in December there is nothing left to project, so no dashed line',
+    $('aCum').innerHTML.indexOf('stroke-dasharray') < 0);
+  T('and no projected key in the legend', $('aCumLegend').innerHTML.indexOf('projected') < 0);
+  T('but the year-to-date line is still drawn', $('aCum').innerHTML.indexOf('polyline') >= 0);
+});
+window.__renderAnalytics();
 T('category rows show % share', $('aCats').innerHTML.indexOf('%') >= 0);
 // Table-view twin toggles
 window.toggleChartTable($('aChartTblBtn'), 'period');
