@@ -6000,27 +6000,70 @@ async function openTaxReport(year){
   var aY=document.getElementById('aYear');
   var fY=document.getElementById('fYear');
   var y=year||(aY&&aY.value)||(fY&&fY.value)||String(new Date().getFullYear());
-  // The window has to be opened inside the click, before the first await, or
-  // the pop-up blocker takes it.
-  var w=window.open('','_blank');
-  if(!w){toast('⚠ Allow pop-ups to open the report');return;}
   var list=trips.filter(function(t){return t.date&&t.date.slice(0,4)===String(y);});
   var withR=list.filter(function(t){return !!t.receiptPath;}).length;
   var shots={};
   if(withR){
-    var note='Collecting '+withR+' receipt'+(withR===1?'':'s')+'…';
-    try{
-      w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Preparing report…</title></head>'+
-        '<body style="font-family:Georgia,serif;color:#111;padding:48px 40px;font-size:14px">'+esc(note)+'</body></html>');
-      w.document.close();
-    }catch(e){}
-    toast(note);
+    toast('Collecting '+withR+' receipt'+(withR===1?'':'s')+'…');
     shots=await collectReceipts(list);
   }
-  try{w.document.open();}catch(e){}
-  w.document.write(buildTaxReportHTML(y,shots));
-  w.document.close();
+  var html=buildTaxReportHTML(y,shots);
+  // Print from a hidden frame rather than a new tab. A new tab is a fresh
+  // navigation, and anything watching navigations — a wallet extension, a
+  // corporate filter, the pop-up blocker — gets to interrupt the owner between
+  // pressing the button and seeing their tax report. A frame is none of those
+  // things: it never leaves the page. window.open() stays as the fallback for
+  // any browser that will not print a frame.
+  if(!printViaFrame(html))printViaWindow(html);
+}
+function printViaFrame(html){
+  try{
+    var old=document.getElementById('taxPrintFrame');
+    if(old&&old.parentNode)old.parentNode.removeChild(old);
+    var f=document.createElement('iframe');
+    f.id='taxPrintFrame';
+    f.setAttribute('aria-hidden','true');
+    f.setAttribute('title','Tax report, for printing');
+    // Not display:none — several browsers refuse to print a frame that is not
+    // laid out. Off-screen and transparent is laid out, and invisible.
+    f.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;opacity:0;border:0;pointer-events:none;';
+    document.body.appendChild(f);
+    var d=f.contentWindow.document;
+    d.open();d.write(html);d.close();
+    printFrameWhenReady(f,0);
+    return true;
+  }catch(e){console.error('[report] frame print failed, falling back:',e);return false;}
+}
+function printViaWindow(html){
+  var w=window.open('','_blank');
+  if(!w){toast('⚠ Allow pop-ups to open the report');return;}
+  w.document.write(html);w.document.close();
   printWhenReady(w,0);
+}
+// Same wait as printWhenReady, aimed at the frame, then the frame is taken
+// away once printing is done so it cannot pile up on repeat presses.
+function printFrameWhenReady(f,tries){
+  var w;
+  try{w=f.contentWindow;}catch(e){return;}
+  if(!w)return;
+  var ready=false;
+  try{
+    var imgs=[].slice.call(w.document.images||[]);
+    ready=imgs.every(function(i){return i.complete;});
+  }catch(e){return;}
+  if((ready&&tries>=3)||tries>60){
+    var gone=false;
+    var drop=function(){
+      if(gone)return;gone=true;
+      setTimeout(function(){if(f&&f.parentNode)f.parentNode.removeChild(f);},1000);
+    };
+    try{w.onafterprint=drop;}catch(e){}
+    try{w.focus();w.print();}catch(e){}
+    // onafterprint does not fire everywhere, so clear up regardless.
+    setTimeout(drop,60000);
+    return;
+  }
+  setTimeout(function(){printFrameWhenReady(f,tries+1);},100);
 }
 // Embedded images still need a tick to decode, and printing before they do
 // prints a packet of blank frames.

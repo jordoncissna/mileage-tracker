@@ -1459,6 +1459,64 @@ async function fillLog(page, o) {
   await two.close();
   await dl.close();
 
+  // ── THE TAX REPORT MUST NOT OPEN A TAB ────────────────────────────────
+  // It used to window.open('','_blank'). A new tab is a fresh navigation, so
+  // anything watching navigations gets to interrupt the owner between pressing
+  // the button and seeing their report — a wallet extension did exactly that,
+  // with "This site may be unsafe", on the owner's own tax records. A frame
+  // never leaves the page, so there is nothing to intercept.
+  const taxPage = await ctx.newPage();
+  await taxPage.route(/googleapis|gstatic|jsdelivr/, r => r.abort());
+  let repPopups = 0;
+  ctx.on('page', () => { repPopups++; });
+  await taxPage.addInitScript(() => {
+    window.__opened = 0;
+    const real = window.open;
+    window.open = function () { window.__opened++; return real.apply(this, arguments); };
+  });
+  await taxPage.goto(APP, { waitUntil: 'domcontentloaded' });
+  await taxPage.waitForTimeout(2400);
+  await ask(taxPage, () => { ['authOverlay','onboardOverlay'].forEach(i => { const e = document.getElementById(i); if (e) { e.style.display = 'none'; e.classList.remove('active'); } }); return true; }, false);
+  // Snapshot at print time: the frame is removed a second later, so checking
+  // afterwards races the cleanup (it did, the first time this was written).
+  await ask(taxPage, () => {
+    window.__printed = 0; window.__snap = null;
+    const patch = (w, el) => { try { w.print = function () {
+        window.__printed++;
+        try { const cs = el ? getComputedStyle(el) : null;
+          window.__snap = { tag: el ? el.tagName : '(page)', id: el ? el.id : '',
+            laidOut: cs ? cs.display !== 'none' : null,
+            text: w.document.body.innerText.slice(0, 4000) }; } catch (e) { window.__snap = { err: String(e) }; }
+        if (w.onafterprint) setTimeout(() => w.onafterprint(), 10);
+      }; } catch (e) {} };
+    patch(window, null);
+    new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => {
+      if (n.tagName === 'IFRAME') { n.addEventListener('load', () => patch(n.contentWindow, n)); setTimeout(() => patch(n.contentWindow, n), 0); }
+    }))).observe(document.body, { childList: true, subtree: true });
+    return true;
+  }, false);
+  await ask(taxPage, () => { if (window.openTaxReport) window.openTaxReport('2026'); return true; }, false);
+  for (let i = 0; i < 40; i++) {
+    if (await ask(taxPage, () => window.__printed > 0, false)) break;
+    await taxPage.waitForTimeout(100);
+  }
+  const pr = await ask(taxPage, () => {
+    const s = window.__snap || {};
+    return { printed: window.__printed, opened: window.__opened, tag: s.tag, id: s.id,
+             laidOut: s.laidOut, rule: /274\(d\)/.test(s.text || ''), len: (s.text || '').length };
+  }, null);
+  R('the tax report opens no new tab', repPopups === 0 && !!pr && pr.opened === 0,
+    `popups=${repPopups} window.open=${pr && pr.opened}`);
+  R('it prints from a hidden frame instead', !!pr && pr.tag === 'IFRAME' && pr.id === 'taxPrintFrame',
+    pr ? `${pr.tag} #${pr.id}` : 'no snapshot');
+  R('the frame is laid out, so printing works', !!pr && pr.laidOut === true);
+  R('the report is in the frame when print is called', !!pr && pr.rule === true && pr.len > 200,
+    `${pr && pr.len} chars, cites 274(d)=${pr && pr.rule}`);
+  await taxPage.waitForTimeout(2200);
+  R('the frame is cleaned up afterwards',
+    (await ask(taxPage, () => !document.getElementById('taxPrintFrame'), false)) === true);
+  await taxPage.close();
+
   await browser.close();
   const bad = results.filter(r => !r.ok);
   results.forEach(r => console.log((r.ok ? '  ok  ' : 'FAIL  ') + r.name + (r.note ? '   [' + r.note + ']' : '')));

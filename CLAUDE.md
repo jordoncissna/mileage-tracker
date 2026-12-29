@@ -151,6 +151,16 @@ trip; in multi-stop batches the return distance folds into the last leg.
 - `uploadReceipt()` / `receiptUrl()` / `deleteReceipt()` / `shrinkImage()` —
   receipt photos. `addTrip()` captures `pendingReceipt` **before** `clearF()`
   runs, or the chosen photo is discarded between save and upload.
+- `openTaxReport()` / `printViaFrame()` / `printFrameWhenReady()` — the tax
+  report. It prints from a **hidden iframe**, never `window.open`. A new tab is
+  a fresh navigation, so anything watching navigations gets to interrupt the
+  owner between the button and the report — a wallet extension did exactly
+  that, showing "This site may be unsafe" over a mileage log, because
+  `github.io` is heavily abused for crypto scams. A frame never leaves the
+  page. `printViaWindow()` survives as the fallback. The frame must not be
+  `display:none` (browsers refuse to print an unlaid-out frame) and is removed
+  after `onafterprint`, with a timeout because that event does not fire
+  everywhere.
 - `saveToSupabase()` / `updateTripInSupabase()` — sync.
 - `captureLogIntent()` / `applyLogIntent()` / `splitAddr()` — the CarPlay deep
   link. iOS suspends the page when backgrounded, so the web can never detect a

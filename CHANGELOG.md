@@ -5,6 +5,26 @@ if a change doesn't alter what you see or what you can trust, it isn't here.
 
 ---
 
+## The tax report no longer opens a tab, so nothing can interrupt it
+
+Pressing **Tax-Ready PDF Report** used to open a new browser tab and build the
+report inside it. A new tab is a fresh page load, and anything watching page
+loads gets a say before you see your own report.
+
+Something did. A crypto wallet extension flagged the site and threw up **"This
+site may be unsafe — you could lose all of your crypto and NFTs"** in front of
+a mileage log. Nothing was wrong: Milo has no crypto anything, and the only
+"blockchain" in it is your trip category. Addresses ending in `github.io` are
+heavily abused for scams, so wallet extensions treat the whole lot with
+suspicion, and yours got caught in the net.
+
+**The report is now built inside the page you are already on**, in a hidden
+frame, and sent straight to the print dialogue. No new tab means nothing to
+flag. Save as PDF exactly as before.
+
+It also fixes a quieter annoyance: the report no longer needs pop-ups allowed.
+If your browser was blocking pop-ups, the old version just told you off.
+
 ## Two long-standing defects in the ledger
 
 **Clicking a column heading now actually sorts by it.** Clicking **Purpose** did
