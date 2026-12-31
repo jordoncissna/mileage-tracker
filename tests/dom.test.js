@@ -1095,6 +1095,21 @@ T('sign out moved to settings foot', document.querySelector('.set-foot .signout-
   fSort.value = 'date_desc';
   window.__renderH();
 
+  // Personal miles belong on the charts, but never as deductible dollars.
+  {
+    const live = window.__trips(), was = live.slice();
+    live.splice(0, live.length,
+      { id: 1, date: '2026-08-03', miles: 100, from: 'A', to: 'B', purpose: 'x', category: 'Client Meeting' },
+      { id: 2, date: '2026-08-04', miles: 50, from: 'A', to: 'C', purpose: 'gym', category: 'Personal (Non-deductible)' });
+    window.renderPeriodSelects && window.renderPeriodSelects();
+    atDate('2026-09-15T12:00:00', () => window.__renderAnalytics());
+    const bar = $('aChart').querySelector('.chart-barg');
+    T('a bar counts personal miles but not as deductible dollars',
+      !!bar && bar.getAttribute('data-mi') === '150' && bar.getAttribute('data-val') === '76', bar ? bar.getAttribute('data-mi') + ' mi $' + bar.getAttribute('data-val') : 'no bar');
+    live.splice(0, live.length); was.forEach(t => live.push(t));
+    window.__renderAnalytics();
+  }
+
   // ===== THE LEDGER PALETTE MUST CLEAR WCAG AA =====
   // Computed from the stylesheet, not from a rendered page, so this fails the
   // moment someone edits a colour — no browser needed. The ledger used to fail

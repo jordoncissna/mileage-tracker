@@ -5309,7 +5309,7 @@ function renderAnalytics(){
     const k=getPeriodKey(t.date);
     if(!grouped[k])grouped[k]={miles:0,value:0,count:0};
     grouped[k].miles+=parseFloat(t.miles||0);
-    grouped[k].value+=tripValue(t.miles,t.date);
+    grouped[k].value+=deductibleValue(t);
     grouped[k].count++;
   });
   const keys=Object.keys(grouped).sort();
@@ -5362,7 +5362,7 @@ function renderAnalytics(){
     const c=t.category||'Other';
     if(!catGroups[c])catGroups[c]={miles:0,value:0};
     catGroups[c].miles+=parseFloat(t.miles||0);
-    catGroups[c].value+=tripValue(t.miles,t.date);
+    catGroups[c].value+=deductibleValue(t);
   });
   const catKeys=Object.keys(catGroups).sort((a,b)=>catGroups[b].miles-catGroups[a].miles);
   const maxCat=Math.max(...catKeys.map(k=>catGroups[k].miles),1);

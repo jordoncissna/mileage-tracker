@@ -24,6 +24,10 @@ for each half of 2026, and one for **2027, which is 76.5 cents**.
 
 If you already gave someone a 2026 report or CSV, make a new one.
 
+**Charts no longer put a dollar value on personal miles.** The monthly bars and
+the category list on Analytics counted personal trips as deductible money. Your
+totals, the CSV and the tax report never did.
+
 **Trips logged in the evening defaulted to tomorrow's date.** Milo was reading
 the date in London time. It now uses yours. Trips you logged at night are worth
 a glance in History.
