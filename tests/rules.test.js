@@ -27,7 +27,7 @@ eval(grab('isPersonal'));
 eval(grab('tripKey'));
 eval(grab('ruleMatches'));
 eval(grab('suggestFor'));
-eval(grab('deductibleValue').replace('rate(trip.date)', '0.70'));
+eval(grab('deductibleValue').replace('tripValue(miles,trip.date)', 'miles*0.70'));
 eval(grab('deductibleMiles'));
 
 let pass = 0, fail = 0;
@@ -129,8 +129,38 @@ T('sync load is single-flight', html.indexOf('if(_supaLoading)return;') >= 0);
 // ===== TAX REPORT =====
 eval(grab('fmt'));
 eval(grab('yr'));
-eval(grab('rate'));
-cfg.rates = { 2026: 0.70, 2025: 0.70 };
+eval(grab('today'));
+var IRS_RATES = eval('(' + html.match(/var IRS_RATES=(\{[^}]*\});/)[1] + ')');
+['upgradeRates', 'rateKey', 'rate', 'rateTxt', 'ratePeriod', 'tripValue'].forEach(n => { global[n] = eval('(' + grab(n) + ')'); });
+const at = (t, want) => Math.abs(rate(t) - want) < 1e-9;
+
+// The IRS changed the 2026 rate on July 1. One figure a year got it wrong.
+cfg.rates = upgradeRates(null);
+T('Jan 1 2026 is 72.5 cents', at('2026-01-01', 0.725));
+T('Jun 30 2026 is still 72.5 cents', at('2026-06-30', 0.725));
+T('Jul 1 2026 is 76 cents', at('2026-07-01', 0.76));
+T('Dec 31 2026 is 76 cents', at('2026-12-31', 0.76));
+T('Jan 1 2027 is 76.5 cents', at('2027-01-01', 0.765));
+T('2025, 2024 and 2023 have not moved', at('2025-08-01', 0.70) && at('2024-08-01', 0.67) && at('2023-08-01', 0.655));
+T('a year nobody has announced uses the latest known rate', at('2029-03-01', 0.765));
+const saved = s => { const u = upgradeRates(s); return [u[2026], u['2026b']].join(); };
+T('a device that saved the old 0.70 default is corrected', saved({ 2026: 0.7, 2025: 0.7 }) === '0.725,0.76');
+T('someone who typed one IRS figure gets the right pair', saved({ 2026: 0.725 }) === '0.725,0.76');
+T('a rate the owner chose is kept all year', saved({ 2026: 0.55 }) === '0.55,0.55');
+T('once split, a saved pair is never overwritten', saved({ 2026: 0.7, '2026b': 0.7 }) === '0.7,0.7');
+T('saved rates for other years survive', upgradeRates({ 2026: 0.7, 2024: 0.5 })[2024] === 0.5);
+T('a trip is worth whole cents, half a cent rounding up', tripValue(1, '2026-03-01') === 0.73 && tripValue('54.7', '2026-03-01') === 39.66 && tripValue(undefined, '2026-03-01') === 0);
+T('72.5 cents never prints as 73', rateTxt(0.725) === '$0.725' && rateTxt(0.7) === '$0.70');
+T('today is the local day, not the UTC one', (() => {
+  const Real = Date;
+  // 8pm on Dec 31 for a clock seven hours behind UTC
+  class Fake extends Real { constructor(...a) { super(...(a.length ? a : ['2027-01-01T03:00:00Z'])); }
+    getFullYear() { return 2026; } getMonth() { return 11; } getDate() { return 31; } }
+  global.Date = Fake;
+  try { return today() === '2026-12-31'; } finally { global.Date = Real; }
+})());
+
+cfg.rates = { 2026: 0.70, '2026b': 0.70, 2025: 0.70 };
 cfg.biz = 'Ridgeline Management Group';
 cfg.vehicle = 'Tesla';
 let trips = [
@@ -147,6 +177,34 @@ const rpt = buildTaxReportHTML(2026);
 T('report titled with year', rpt.indexOf('Tax Year 2026') >= 0);
 T('report shows business name', rpt.indexOf('Ridgeline Management Group') >= 0);
 T('report deduction total $15.40 (home↔office now deducts)', rpt.indexOf('$15.40') >= 0);
+// Same drives, real rates, one of them after the change.
+{
+  const keep = cfg.rates, keepTrips = trips, dv = deductibleValue;
+  cfg.rates = upgradeRates(null);
+  deductibleValue = t => isPersonal(t) ? 0 : tripValue(t.miles, t.date);
+  trips = [
+    { id: 1, date: '2026-06-30', miles: 100, from: 'A', to: 'B', purpose: 'x', category: 'Client Meeting', vehicle: 'Car' },
+    { id: 2, date: '2026-07-01', miles: 100, from: 'A', to: 'B', purpose: 'x', category: 'Client Meeting', vehicle: 'Truck' },
+  ];
+  const two = buildTaxReportHTML(2026);
+  T('the report totals each half at its own rate', two.indexOf('$148.50') >= 0);
+  T('and shows both lines', /Jan to Jun 2026<[^$]*at \$0\.725\/mi<\/td><td class="num">\$72\.50/.test(two) && /Jul to Dec 2026<[^$]*at \$0\.760\/mi<\/td><td class="num">\$76\.00/.test(two));
+  T('vehicle subtotals follow the dates too', /of which Car<.*?\$72\.50.*?of which Truck<.*?\$76\.00/.test(two));
+  T('and cites where the rates come from', two.indexOf('Announcement 2026-11') >= 0);
+  // 1.1, 2.3 … each land on a fraction of a cent, which is what made the lines
+  // of a report disagree with its own total.
+  trips = Array.from({ length: 40 }, (_, i) => ({ id: i, date: '2026-0' + (3 + i % 6) + '-10', miles: 1.1 + i * 1.3, from: 'A', to: 'B', purpose: 'x', category: 'Client Meeting', vehicle: 'Car' }));
+  const many = buildTaxReportHTML(2026);
+  const total = parseFloat(many.match(/Total deduction claimed.*?\$([\d.]+)/)[1]);
+  const halves = (many.match(/&nbsp;&nbsp;J[a-z]+ to [^$]*\$0\.\d+\/mi<\/td><td class="num">\$[\d.]+/g) || []).reduce((n, m) => n + parseFloat(m.split('$').pop()), 0);
+  const lines = many.split('<tbody>')[1].split('</tbody>')[0].split('</tr>').slice(0, -1).reduce((n, x) => n + parseFloat(x.match(/<td class="num">([\d.]+)/g)[2].split('>')[1]), 0);
+  T('the half-year lines add up to the total', total > 0 && halves.toFixed(2) === total.toFixed(2), halves + ' vs ' + total);
+  T('and so does every row of the log', lines.toFixed(2) === total.toFixed(2), lines + ' vs ' + total);
+  cfg.rates = { 2026: 0.55, '2026b': 0.55 };
+  const own = buildTaxReportHTML(2026);
+  T('a custom rate is not credited to the IRS notice', own.indexOf('Announcement 2026-11') < 0 && own.indexOf('at $0.550/mi') >= 0);
+  cfg.rates = keep; trips = keepTrips; deductibleValue = dv;
+}
 T('no commute exclusions in report', rpt.indexOf('Commute §262') < 0);
 T('personal marked excluded', rpt.indexOf('(Personal)') >= 0);
 T('report escapes user HTML', rpt.indexOf('&lt;b&gt;client&lt;/b&gt;') >= 0 && rpt.indexOf('<b>client</b>') < 0);

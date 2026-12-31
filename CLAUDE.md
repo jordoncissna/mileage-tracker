@@ -117,6 +117,17 @@ on the trip object itself, so a refresh swapping the `trips` array mid-insert
 can't strand a trip as permanently unsynced. Don't loosen any of these without
 running `tests/sync.test.js`.
 
+**Rates follow the day of the drive, not the year.** The IRS changed 2026 on
+July 1, so `cfg.rates` is keyed by period: `2026` is January to June, `'2026b'`
+is July to December, other years have one entry. Always go through
+`tripValue(miles, date)` for money (it rounds each trip to the cent, so rows sum
+to totals) and `rate(trip.date)` for the rate; never read `cfg.rates[year]` or multiply a year's miles by one
+rate. `IRS_RATES` holds the published figures (add the new year there and an
+input `r<key>` in Settings each December), `upgradeRates()` corrects devices that
+saved the old single 0.700 while keeping a rate the owner chose, and `rateTxt()`
+formats, because `toFixed(2)` turns 0.725 into 0.73. `today()` is the **local**
+day; UTC put evening trips on tomorrow's date.
+
 **Round trips are ONE line item:** the round-trip toggle doubles the trip's
 miles (or uses the Maps round distance) instead of logging a separate return
 trip; in multi-stop batches the return distance folds into the last leg.

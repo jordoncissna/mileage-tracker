@@ -5,6 +5,29 @@ if a change doesn't alter what you see or what you can trust, it isn't here.
 
 ---
 
+## The 2026 mileage rate was too low
+
+Milo used **$0.70 a mile** for all of 2026. That was the 2025 rate. The IRS set
+2026 at **72.5 cents** from January 1, then raised it to **76 cents** from
+July 1.
+
+**Every 2026 trip is now worth more**, and each one uses the rate on the day you
+drove it. Home, History, Analytics, the CSV and the tax report all follow. The
+tax report shows the two halves of the year on separate lines and says which IRS
+notices the rates come from. No trip was changed, only what it is worth.
+
+Each trip is now rounded to the cent, so the lines on a report always add up to
+the total printed under them. Before, they could be a penny or two apart.
+
+If you had typed in a rate of your own, it is still there. Settings now has a box
+for each half of 2026, and one for **2027, which is 76.5 cents**.
+
+If you already gave someone a 2026 report or CSV, make a new one.
+
+**Trips logged in the evening defaulted to tomorrow's date.** Milo was reading
+the date in London time. It now uses yours. Trips you logged at night are worth
+a glance in History.
+
 ## A new look, and a first day that works
 
 **Milo looks like the road now.** The colours are interstate green and lane-paint

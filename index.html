@@ -1448,7 +1448,7 @@ td.mono,.filter-bar .h-totals{font-family:'Inter',sans-serif;}
     </div>
     <div class="onb-body">
       <div class="onboard-screen active" data-screen="1">
-        <h2>Your business miles are worth <span id="onbRate">$0.70</span> each</h2>
+        <h2>Your business miles are worth <span id="onbRate">$0.76</span> each</h2>
         <p>But only the ones you can prove. Milo keeps the record the IRS asks for, and it takes about ten seconds a trip.</p>
         <ul class="onb-list">
           <li><svg class="ic" aria-hidden="true"><use href="#i-route"/></svg><span><b>Type where you went</b>Milo finds the address, draws the route and works out the miles</span></li>
@@ -1793,7 +1793,7 @@ td.mono,.filter-bar .h-totals{font-family:'Inter',sans-serif;}
         </div>
       </div>
 <div class="set-hero">
-  <div class="sh-card"><div class="sh-top"><span class="sh-label">Mileage rate</span><span class="sh-edit" onclick="mcScrollSet()">Edit</span></div><div class="sh-big" id="shRate">$0.70<small>/mi</small></div><div class="sh-sub" id="shRateSub">IRS standard rate</div></div>
+  <div class="sh-card"><div class="sh-top"><span class="sh-label">Mileage rate</span><span class="sh-edit" onclick="mcScrollSet()">Edit</span></div><div class="sh-big" id="shRate">$0.76<small>/mi</small></div><div class="sh-sub" id="shRateSub">IRS standard rate</div></div>
   <div class="sh-card"><div class="sh-top"><span class="sh-label">Vehicle</span><span class="sh-edit" onclick="mcScrollSet()">Edit</span></div><div class="sh-name" id="shVehicle">—</div><div class="sh-sub" id="shVehicleSub"></div></div>
 </div>
       <div class="settings-grid">
@@ -1832,11 +1832,11 @@ td.mono,.filter-bar .h-totals{font-family:'Inter',sans-serif;}
         <div class="sc"><div class="sc-icon"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg></div>
           <h3>IRS mileage rates</h3>
           <p style="font-size:12px;color:var(--text3);line-height:1.5;margin:-2px 0 10px">Milo is built for <strong>United States federal</strong> mileage rules. Filing elsewhere? Your mileage is still yours, but replace these rates with your own tax authority's — the report cites US tax code.</p>
-          <div class="g2" style="margin-bottom:10px">
-            <div class="field"><span class="field-label">2026</span><div class="iw"><input type="number" id="r2026" aria-label="Mileage rate for 2026, dollars per mile" step="0.001" value="0.700"/><span class="isuf">$/mi</span></div></div>
+          <div class="g2" style="row-gap:10px">
+            <div class="field"><span class="field-label">January to June 2026</span><div class="iw"><input type="number" id="r2026" aria-label="Mileage rate for January to June 2026, dollars per mile" step="0.001" value="0.725"/><span class="isuf">$/mi</span></div></div>
+            <div class="field"><span class="field-label">July to December 2026</span><div class="iw"><input type="number" id="r2026b" aria-label="Mileage rate for July to December 2026, dollars per mile" step="0.001" value="0.760"/><span class="isuf">$/mi</span></div></div>
+            <div class="field"><span class="field-label">2027</span><div class="iw"><input type="number" id="r2027" aria-label="Mileage rate for 2027, dollars per mile" step="0.001" value="0.765"/><span class="isuf">$/mi</span></div></div>
             <div class="field"><span class="field-label">2025</span><div class="iw"><input type="number" id="r2025" aria-label="Mileage rate for 2025, dollars per mile" step="0.001" value="0.700"/><span class="isuf">$/mi</span></div></div>
-          </div>
-          <div class="g2">
             <div class="field"><span class="field-label">2024</span><div class="iw"><input type="number" id="r2024" aria-label="Mileage rate for 2024, dollars per mile" step="0.001" value="0.670"/><span class="isuf">$/mi</span></div></div>
             <div class="field"><span class="field-label">2023</span><div class="iw"><input type="number" id="r2023" aria-label="Mileage rate for 2023, dollars per mile" step="0.001" value="0.655"/><span class="isuf">$/mi</span></div></div>
           </div>
@@ -2195,7 +2195,25 @@ let currentUser = null;
 
 // ── LOCAL FALLBACK ───────────────────────────────────────────
 const TK='ml3_trips',SK='ml3_set';
-let trips=[],cfg={rates:{2026:0.700,2025:0.700,2024:0.670,2023:0.655},biz:'',vehicle:'',home:'',office:'',commuteEnabled:false,commuteExclude:false,rules:[],ruleDismissed:{}};
+let trips=[],cfg={rates:{},biz:'',vehicle:'',home:'',office:'',commuteEnabled:false,commuteExclude:false,rules:[],ruleDismissed:{}};
+// IRS business rates, $/mile. 2026 changed mid-year (Notice 2026-10, modified by
+// Announcement 2026-11), so it has two entries: 2026 is January to June and
+// '2026b' is July to December. The rate follows the day of the drive.
+var IRS_RATES={2027:0.765,'2026b':0.760,2026:0.725,2025:0.700,2024:0.670,2023:0.655};
+// Milo used to hold one 2026 figure, defaulting to 0.700, and saved it on every
+// device. A saved 2026 value with no '2026b' beside it predates the split: if it
+// is a published figure it means "the IRS rate", so use the real pair; anything
+// else is the owner's own rate and is kept for the whole year.
+function upgradeRates(saved){
+  var s=saved||{},out=Object.assign({},IRS_RATES,s);
+  if(s[2026]&&!s['2026b']){
+    var own=[0.7,0.725,0.76].indexOf(Number(s[2026]))<0;
+    out[2026]=own?s[2026]:IRS_RATES[2026];
+    out['2026b']=own?s[2026]:IRS_RATES['2026b'];
+  }
+  return out;
+}
+cfg.rates=upgradeRates(null);
 let pendingDist=null;
 
 const PCLASS={
@@ -2205,9 +2223,28 @@ const PCLASS={
   'Personal (Non-deductible)':'p-personal'
 };
 
-function today(){return new Date().toISOString().split("T")[0];}
+// The local calendar day. toISOString() is UTC, which is already tomorrow by
+// evening in the US: trips logged at night defaulted to the wrong date.
+function today(){
+  var d=new Date();
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
 function yr(d){return d?new Date(d+'T12:00').getFullYear():new Date().getFullYear();}
-function rate(d){return cfg.rates[yr(d)]||0.700;}
+function rateKey(d){
+  var day=d||today(),y=yr(day);
+  return y===2026&&day.slice(5,7)>='07'?'2026b':y;
+}
+function rate(d){
+  var k=rateKey(d);
+  // A year the IRS hasn't announced yet carries the latest rate Milo knows.
+  return cfg.rates[k]||IRS_RATES[k]||(k>2027?cfg.rates[2027]||IRS_RATES[2027]:0.700);
+}
+// Each trip is worth a whole number of cents, so the rows of a report always add
+// up to its total. The nudge keeps 0.725-style products from rounding down.
+function tripValue(mi,d){return Math.round(parseFloat(mi||0)*rate(d)*100+1e-6)/100;}
+// 0.725 must not print as $0.73, and 0.7 should still read $0.70.
+function rateTxt(v){return '$'+Number(v).toFixed(3).replace(/0$/,'');}
+function ratePeriod(k){return k===2026?'Jan to Jun 2026':k==='2026b'?'Jul to Dec 2026':String(k);}
 
 // ── COMMUTE DETECTION ────────────────────────────────────────
 function normalizeAddr(s){
@@ -2254,7 +2291,7 @@ function deductibleValue(trip){
   var miles=parseFloat(trip.miles||0);
   if(cfg.commuteExclude && isCommute(trip))return 0;
   if(isPersonal(trip))return 0;
-  return miles*rate(trip.date);
+  return tripValue(miles,trip.date);
 }
 function deductibleMiles(trip){
   if(cfg.commuteExclude && isCommute(trip))return 0;
@@ -2975,6 +3012,7 @@ function catColor(c){return PCOLOR[c]||'#8b95a8';}
 function init(){
   try{const r=localStorage.getItem(TK);if(r)trips=JSON.parse(r);}catch(e){}
   try{const s=localStorage.getItem(SK);if(s)cfg=Object.assign({},cfg,JSON.parse(s));}catch(e){}
+  cfg.rates=upgradeRates(cfg.rates);
   // Commute concept removed (owner decision): every logged trip is business.
   // Force old stored settings off so legacy cfgs can't re-flag trips.
   cfg.commuteEnabled=false;cfg.commuteExclude=false;
@@ -2995,10 +3033,9 @@ function init(){
 }
 
 function applySettings(){
-  document.getElementById('r2026').value=cfg.rates[2026];
-  document.getElementById('r2025').value=cfg.rates[2025];
-  document.getElementById('r2024').value=cfg.rates[2024];
-  document.getElementById('r2023').value=cfg.rates[2023];
+  Object.keys(IRS_RATES).forEach(function(k){
+    var el=document.getElementById('r'+k);if(el)el.value=Number(cfg.rates[k]).toFixed(3);
+  });
   document.getElementById('sBiz').value=cfg.biz||'';
   document.getElementById('sVehicle').value=cfg.vehicle||'';
   var nOff=document.getElementById('sNudgeOff');if(nOff)nOff.checked=!!cfg.nudgeOff;
@@ -3022,8 +3059,7 @@ function applySettings(){
   if(cE)cE.checked=cfg.commuteEnabled!==false;
   if(cX)cX.checked=cfg.commuteExclude!==false;
   document.getElementById('bizLabel').textContent=cfg.biz?'· '+cfg.biz:'';
-  const cr=cfg.rates[new Date().getFullYear()]||0.700;
-  document.getElementById('rateDisp').textContent='$'+cr.toFixed(3)+'/mi';
+  document.getElementById('rateDisp').textContent=rateTxt(rate(today()))+'/mi';
   document.getElementById('vehicleDisp').textContent=cfg.vehicle||'—';
   document.getElementById('sYear').textContent=new Date().getFullYear();
   renderRules();
@@ -3131,10 +3167,9 @@ window.colResizeKey=colResizeKey;
 window.fitCol=fitCol;
 
 function saveSet(){
-  cfg.rates[2026]=parseFloat(document.getElementById('r2026').value)||0.700;
-  cfg.rates[2025]=parseFloat(document.getElementById('r2025').value)||0.700;
-  cfg.rates[2024]=parseFloat(document.getElementById('r2024').value)||0.670;
-  cfg.rates[2023]=parseFloat(document.getElementById('r2023').value)||0.655;
+  Object.keys(IRS_RATES).forEach(function(k){
+    var el=document.getElementById('r'+k);if(el)cfg.rates[k]=parseFloat(el.value)||IRS_RATES[k];
+  });
   cfg.biz=document.getElementById('sBiz').value.trim();
   cfg.vehicle=document.getElementById('sVehicle').value.trim();
   var nOff=document.getElementById('sNudgeOff');cfg.nudgeOff=!!(nOff&&nOff.checked);
@@ -3830,7 +3865,7 @@ function renderHome(){
   var dEl=document.getElementById('hDate');
   if(dEl)dEl.textContent=now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
   var sEl=document.getElementById('hSub');
-  if(sEl)sEl.textContent=[cfg.biz,cfg.vehicle,'$'+rate(yr4+'-01-01').toFixed(2)+'/mi'].filter(Boolean).join(' · ');
+  if(sEl)sEl.textContent=[cfg.biz,cfg.vehicle,rateTxt(rate(today()))+'/mi'].filter(Boolean).join(' · ');
   var ytd=trips.filter(function(t){return t.date&&t.date.slice(0,4)===yr4;});
   var ytdMi=ytd.reduce(function(s,t){return s+parseFloat(t.miles||0);},0);
   var ytdDed=ytd.reduce(function(s,t){return s+deductibleValue(t);},0);
@@ -3847,9 +3882,9 @@ function renderHome(){
   var stats=document.getElementById('hStats');
   if(stats&&!trips.length){stats.innerHTML=firstRunCard();stats.classList.add('is-start');}
   else if(stats){stats.classList.remove('is-start');stats.innerHTML=
-    '<div class="hs-card hs-sign"><div class="hs-label">Deductible so far in '+yr4+hint('Business miles times your mileage rate. Personal trips count as $0.','Deductible')+'</div><div class="hs-val">$'+ytdDed.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',')+'</div>'+
+    '<div class="hs-card hs-sign"><div class="hs-label">Deductible so far in '+yr4+hint('Business miles times the rate on the day you drove. Personal trips count as $0.','Deductible')+'</div><div class="hs-val">$'+ytdDed.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',')+'</div>'+
       '<div class="yr-road" style="--at:'+(yrDay/yrDays*100).toFixed(1)+'%" role="img" aria-label="Day '+yrDay+' of '+yrDays+'"><i></i><svg class="yr-car" viewBox="0 0 48 24"><use href="#i-car"/></svg></div>'+
-      '<div class="hs-sub">$'+rate(yr4+'-01-01').toFixed(2)+' a mile · '+(yrDays===yrDay?'last day of the year':(yrDays-yrDay)+' day'+(yrDays-yrDay!==1?'s':'')+' left this year')+'</div></div>'+
+      '<div class="hs-sub">'+rateTxt(rate(today()))+' a mile now · '+(yrDays===yrDay?'last day of the year':(yrDays-yrDay)+' day'+(yrDays-yrDay!==1?'s':'')+' left this year')+'</div></div>'+
     '<div class="hs-card"><div class="hs-label">Miles this year</div><div class="hs-val">'+fmtN(ytdMi)+'</div><div class="hs-sub">'+ytd.length+' trip'+(ytd.length!==1?'s':'')+'</div></div>'+
     '<div class="hs-card"><div class="hs-label">This week</div><div class="hs-val">'+fmtN(wkMi)+' mi</div><div class="hs-sub">'+wk.length+' trip'+(wk.length!==1?'s':'')+'</div></div>'+
     '<div class="hs-card"><div class="hs-label">Vs '+(now.getFullYear()-1)+hint('Your miles so far compared with the same date last year.','Pace')+'</div><div class="hs-val">'+paceTxt+'</div><div class="hs-sub">'+(priMi>0?(ytdMi>=priMi?'ahead of last year':'behind last year'):'no '+(now.getFullYear()-1)+' trips')+'</div></div>';}
@@ -4119,7 +4154,7 @@ function updateLogDed(){
   var mi=parseFloat((document.getElementById('tMiles')||{}).value||'0')||0;
   var d=(document.getElementById('tDate')||{}).value||today();
   var cat=(document.getElementById('tCat')||{}).value||'';
-  var val=/Personal/.test(cat)?0:mi*rate(d);
+  var val=/Personal/.test(cat)?0:tripValue(mi,d);
   el.textContent='$'+val.toFixed(2);
 }
 window.openLogOverlay=openLogOverlay;
@@ -4822,8 +4857,8 @@ function renderH(){
     date_asc:(a,b)=>(a.date||'').localeCompare(b.date||''),
     miles_desc:(a,b)=>parseFloat(b.miles||0)-parseFloat(a.miles||0),
     miles_asc:(a,b)=>parseFloat(a.miles||0)-parseFloat(b.miles||0),
-    value_desc:(a,b)=>parseFloat(b.miles||0)*rate(b.date)-parseFloat(a.miles||0)*rate(a.date),
-    value_asc:(a,b)=>parseFloat(a.miles||0)*rate(a.date)-parseFloat(b.miles||0)*rate(b.date),
+    value_desc:(a,b)=>tripValue(b.miles,b.date)-tripValue(a.miles,a.date),
+    value_asc:(a,b)=>tripValue(a.miles,a.date)-tripValue(b.miles,b.date),
     category_asc:(a,b)=>(a.category||'').localeCompare(b.category||''),
     category_desc:(a,b)=>(b.category||'').localeCompare(a.category||''),
     route_asc:(a,b)=>((a.from||'')+(a.to||'')).localeCompare((b.from||'')+(b.to||'')),
@@ -4864,7 +4899,7 @@ function renderH(){
       <td style="font-size:12px;color:var(--text2)"><div class="cell-clamp cell-purpose" title="${esc(t.purpose)}">${esc(t.purpose)||'—'}</div></td>
       <td><span class="pill ${pc(t.category)}">${esc(t.category)}</span>${(function(){var s=suggestFor(t);return s?'<div style="margin-top:4px;display:flex;align-items:center;gap:4px;font-size:12px;color:var(--amber-ink);white-space:nowrap">'+ic('bulb')+esc(s.cat)+'<button class="map-btn" title="Use this category" aria-label="Use this category" onclick="event.stopPropagation();acceptSuggestion('+t.id+','+s.id+')">'+ic('check')+'</button><button class="map-btn" title="Dismiss" aria-label="Dismiss this suggestion" onclick="event.stopPropagation();dismissSuggestion('+t.id+','+s.id+')">'+ic('x')+'</button></div>':'';})()}</td>
       <td class="mono" style="text-align:right;font-weight:500">${parseFloat(t.miles||0).toFixed(1)}</td>
-      <td class="mono" style="text-align:right;color:${(isCommute(t)&&cfg.commuteExclude)||isPersonal(t)?'var(--text3)':'var(--green)'}">${(isCommute(t)&&cfg.commuteExclude)||isPersonal(t)?'<span style="text-decoration:line-through;opacity:0.5">$'+(parseFloat(t.miles||0)*rate(t.date)).toFixed(2)+'</span> $0.00':'$'+(parseFloat(t.miles||0)*rate(t.date)).toFixed(2)}</td>
+      <td class="mono" style="text-align:right;color:${(isCommute(t)&&cfg.commuteExclude)||isPersonal(t)?'var(--text3)':'var(--green)'}">${(isCommute(t)&&cfg.commuteExclude)||isPersonal(t)?'<span style="text-decoration:line-through;opacity:0.5">$'+(tripValue(t.miles,t.date)).toFixed(2)+'</span> $0.00':'$'+(tripValue(t.miles,t.date)).toFixed(2)}</td>
       <td class="row-tools"><div>${t.from&&t.to?`<button class="map-btn" title="View route" aria-label="View route" onclick="event.stopPropagation();showHistMap(${t.id})">${ic('map')}</button>`:''}
       ${t.receiptPath?`<button class="map-btn" title="View receipt" onclick="event.stopPropagation();openReceipt(${t.id})" aria-label="View receipt">${ic('clip')}</button>`:''}
       <button class="map-btn" title="Edit trip" aria-label="Edit trip" onclick="event.stopPropagation();editTrip(${t.id})">${ic('edit')}</button>
@@ -5274,7 +5309,7 @@ function renderAnalytics(){
     const k=getPeriodKey(t.date);
     if(!grouped[k])grouped[k]={miles:0,value:0,count:0};
     grouped[k].miles+=parseFloat(t.miles||0);
-    grouped[k].value+=parseFloat(t.miles||0)*rate(t.date);
+    grouped[k].value+=tripValue(t.miles,t.date);
     grouped[k].count++;
   });
   const keys=Object.keys(grouped).sort();
@@ -5327,7 +5362,7 @@ function renderAnalytics(){
     const c=t.category||'Other';
     if(!catGroups[c])catGroups[c]={miles:0,value:0};
     catGroups[c].miles+=parseFloat(t.miles||0);
-    catGroups[c].value+=parseFloat(t.miles||0)*rate(t.date);
+    catGroups[c].value+=tripValue(t.miles,t.date);
   });
   const catKeys=Object.keys(catGroups).sort((a,b)=>catGroups[b].miles-catGroups[a].miles);
   const maxCat=Math.max(...catKeys.map(k=>catGroups[k].miles),1);
@@ -5628,14 +5663,19 @@ function buildTaxReportHTML(year,shots){
   // per-vehicle split — which is what a preparer needs anyway.
   var vehList=vehiclesIn(fl);
   var multiVeh=vehList.length>1;
-  var vehMiles={};
+  var vehMiles={},vehDed={},byRate=[];
   fl.forEach(function(t){
     var mi=parseFloat(t.miles||0);
     var r=rate(t.date);
     var v=deductibleValue(t);
     var excl='';
     if(isPersonal(t)){perMi+=mi;excl='Personal';}
-    else{bizMi+=mi;ded+=v;}
+    else{
+      bizMi+=mi;ded+=v;
+      var g=byRate.filter(function(x){return x.r===r;})[0];
+      if(!g)byRate.push(g={r:r,k:rateKey(t.date),mi:0,ded:0});
+      g.mi+=mi;g.ded+=v;
+    }
     rows+='<tr>'+
       '<td>'+fmt(t.date)+'</td>'+
       '<td>'+esc(t.from)+'</td>'+
@@ -5651,6 +5691,7 @@ function buildTaxReportHTML(year,shots){
     if(!excl){
       var vk=(t.vehicle||'').trim()||'(unspecified)';
       vehMiles[vk]=(vehMiles[vk]||0)+mi;
+      vehDed[vk]=(vehDed[vk]||0)+v;
     }
     if(!t.receiptPath)return;
     exNo++;
@@ -5667,7 +5708,8 @@ function buildTaxReportHTML(year,shots){
               :'Image not included in this copy. The receipt is attached to the trip in Milo.')+'</div>'))+
     '</div>';
   });
-  var yRate=cfg.rates[parseInt(y,10)]||rate(y+'-06-01');
+  var split=byRate.length>1,yRate=byRate.length?byRate[0].r:rate(y+'-06-01');
+  var irs26=y==='2026'&&cfg.rates[2026]===IRS_RATES[2026]&&cfg.rates['2026b']===IRS_RATES['2026b'];
   var gen=new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
   return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Mileage Deduction Report — '+esc(y)+'</title><style>'+
     '@page{size:letter;margin:0.75in;}'+
@@ -5700,7 +5742,10 @@ function buildTaxReportHTML(year,shots){
     '<div class="meta">'+(cfg.biz?'Prepared for: <b>'+esc(cfg.biz)+'</b> · ':'')+(vehList.length===1?'Vehicle: '+esc(vehList[0])+' · ':(multiVeh?'Vehicles: '+esc(vehList.join(', '))+' · ':(cfg.vehicle?'Vehicle: '+esc(cfg.vehicle)+' · ':'')))+'Generated '+gen+' · Method: IRS Standard Mileage Rate</div>'+
     '<h2>Summary</h2>'+
     '<table class="sumtable">'+
-    '<tr><td class="lbl">Business miles (deductible)</td><td class="num">'+bizMi.toFixed(1)+' mi</td><td class="lbl">at $'+Number(yRate).toFixed(3)+'/mi</td><td class="num">$'+ded.toFixed(2)+'</td></tr>'+
+    '<tr><td class="lbl">Business miles (deductible)</td><td class="num">'+bizMi.toFixed(1)+' mi</td><td class="lbl">'+(split?'':'at $'+Number(yRate).toFixed(3)+'/mi')+'</td><td class="num">$'+ded.toFixed(2)+'</td></tr>'+
+    (split?byRate.map(function(g){
+      return '<tr><td class="lbl">&nbsp;&nbsp;'+ratePeriod(g.k)+'</td><td class="num">'+g.mi.toFixed(1)+' mi</td><td class="lbl">at $'+Number(g.r).toFixed(3)+'/mi</td><td class="num">$'+g.ded.toFixed(2)+'</td></tr>';
+    }).join(''):'')+
     (function(){
       // The row an auditor pulls first. Saying so on the document is more use
       // than a clean-looking report that quietly omits it.
@@ -5712,12 +5757,13 @@ function buildTaxReportHTML(year,shots){
       return withR?('<tr><td class="lbl">Trips with a receipt attached</td><td class="num">'+withR+' of '+fl.length+'</td><td class="lbl"></td><td class="num"></td></tr>'):'';
     })()+
     (multiVeh?Object.keys(vehMiles).map(function(v){
-      return '<tr><td class="lbl">&nbsp;&nbsp;of which '+esc(v)+'</td><td class="num">'+vehMiles[v].toFixed(1)+' mi</td><td class="lbl"></td><td class="num">$'+(vehMiles[v]*Number(yRate)).toFixed(2)+'</td></tr>';
+      return '<tr><td class="lbl">&nbsp;&nbsp;of which '+esc(v)+'</td><td class="num">'+vehMiles[v].toFixed(1)+' mi</td><td class="lbl"></td><td class="num">$'+vehDed[v].toFixed(2)+'</td></tr>';
     }).join(''):'')+
     '<tr><td class="lbl">Personal miles — non-deductible</td><td class="num">'+perMi.toFixed(1)+' mi</td><td class="lbl"></td><td class="num">$0.00</td></tr>'+
     '<tr class="tot"><td>Total deduction claimed ('+fl.length+' trips)</td><td class="num">'+(bizMi+perMi).toFixed(1)+' mi</td><td></td><td class="num">$'+ded.toFixed(2)+'</td></tr>'+
     '</table>'+
-    '<div class="legal">Substantiation: each entry below records the date, origin, destination, business purpose, and mileage required by IRC §274(d) for vehicle expense deductions under §162. Commuting between the taxpayer’s residence and regular workplace is treated as a personal expense per §262 and Treas. Reg. §1.262-1(b)(5), and is excluded from the deduction above.</div>'+
+    '<div class="legal">Substantiation: each entry below records the date, origin, destination, business purpose, and mileage required by IRC §274(d) for vehicle expense deductions under §162. Commuting between the taxpayer’s residence and regular workplace is treated as a personal expense per §262 and Treas. Reg. §1.262-1(b)(5), and is excluded from the deduction above.'+
+      (irs26?' The 2026 standard mileage rate is $0.725 per mile for January 1 through June 30 (Notice 2026-10) and $0.76 per mile for July 1 through December 31 (Announcement 2026-11); each trip uses the rate in effect on its date.':'')+'</div>'+
     '<h2>Trip Log</h2>'+
     '<table><thead><tr><th>Date</th><th>From</th><th>To</th><th>Business Purpose</th><th>Category</th><th class="num">Miles</th><th class="num">Rate $/mi</th><th class="num">Deduction $</th>'+(multiVeh?'<th>Vehicle</th>':'')+'<th>Receipt</th></tr></thead>'+
     '<tbody>'+(rows||'<tr><td colspan="'+(multiVeh?10:9)+'" style="text-align:center;color:#777">No trips recorded for '+esc(y)+'</td></tr>')+'</tbody>'+
@@ -6004,7 +6050,7 @@ function startOnboarding(){
   [['onbBiz',cfg.biz],['onbVehicle',cfg.vehicle],['onbHome',cfg.home]].forEach(function(p){
     var el=document.getElementById(p[0]);if(el)el.value=p[1]||'';
   });
-  var r=document.getElementById('onbRate');if(r)r.textContent='$'+rate(today()).toFixed(3).replace(/0$/,'');
+  var r=document.getElementById('onbRate');if(r)r.textContent=rateTxt(rate(today()));
   // Put this device's own instructions first.
   var and=document.getElementById('onbAndroid'),ios=document.getElementById('onbIos');
   if(and&&ios&&/Android/i.test(navigator.userAgent||''))ios.parentNode.insertBefore(and,ios);
@@ -6247,7 +6293,7 @@ function showTripDetail(tripId){
   document.getElementById('tdCat').textContent=trip.category||'Trip';
   document.getElementById('tdDate').textContent=fmt(trip.date);
   document.getElementById('tdMiles').textContent=parseFloat(trip.miles||0).toFixed(1)+' mi';
-  const fullVal='$'+(parseFloat(trip.miles||0)*rate(trip.date)).toFixed(2);
+  const fullVal='$'+(tripValue(trip.miles,trip.date)).toFixed(2);
   const tdZero=isPersonal(trip);
   document.getElementById('tdValue').innerHTML=tdZero?'<span style="text-decoration:line-through;opacity:0.5">'+fullVal+'</span> $0.00 <span style="font-size:12px;color:#a78bfa">('+'personal'+')</span>':fullVal;
   document.getElementById('tdFrom').textContent=trip.from||'—';
@@ -6280,9 +6326,10 @@ window.closeTripDetail=closeTripDetail;
 // Monthly miles, stacked by deductibility class (Mission Control 3a)
 function renderSetHero(){
   var y=new Date().getFullYear();
-  var r=rate(y+'-01-01');
-  var el=document.getElementById('shRate');if(el)el.innerHTML='$'+r.toFixed(2)+'<small>/mi</small>';
-  var es=document.getElementById('shRateSub');if(es)es.textContent='IRS standard rate · '+y;
+  var k=rateKey(today()),r=rate(today());
+  var el=document.getElementById('shRate');if(el)el.innerHTML=rateTxt(r)+'<small>/mi</small>';
+  var es=document.getElementById('shRateSub');
+  if(es)es.textContent=(!IRS_RATES[k]?'Latest rate Milo has. Check the IRS for ':r===IRS_RATES[k]?'IRS standard rate · ':'Your own rate · ')+ratePeriod(k);
   var v=document.getElementById('shVehicle');if(v)v.textContent=cfg.vehicle||'Add a vehicle';
   var vs=document.getElementById('shVehicleSub');if(vs)vs.textContent=trips.length?('used on '+trips.length+' trip'+(trips.length!==1?'s':'')):'no trips yet';
 }

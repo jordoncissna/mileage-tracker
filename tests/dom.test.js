@@ -20,7 +20,7 @@ const store = {};
 window.localStorage = { getItem: k => k in store ? store[k] : null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; }, clear: () => { for (const k in store) delete store[k]; } };
 
 const inline = html.match(/<script>([\s\S]*?)<\/script>/g).pop().replace(/^<script>/, '').replace(/<\/script>$/, '');
-const runner = new window.Function(inline + '\n;window.__clearF=clearF;window.__addTrip=addTrip;window.__trips=()=>trips;window.__renderH=renderH;window.__renderAnalytics=renderAnalytics;window.__showTip=showChartTip;window.__logEndpoints=logRouteEndpoints;window.renderHome=renderHome;'
+const runner = new window.Function(inline + '\n;window.__clearF=clearF;window.__addTrip=addTrip;window.__trips=()=>trips;window.__renderH=renderH;window.__renderAnalytics=renderAnalytics;window.__showTip=showChartTip;window.__logEndpoints=logRouteEndpoints;window.renderHome=renderHome;window.__rateToday=()=>rate(today());'
   // Column-resize plumbing. Wrapped so a renamed function degrades into a
   // failing assertion below instead of silently skipping the whole block.
   + '\n;try{window.__colw={apply:applyColWidth,stored:storedColWidth,width:colWidth,save:saveColWidths,load:loadColWidths,defaults:COLW,MIN:COLW_MIN,MAX:COLW_MAX,KEY:COLW_KEY};}catch(e){window.__colw=null;}'
@@ -174,7 +174,7 @@ T('personal pick teaches $0', $('demoSuccessText').textContent.indexOf('$0') >= 
 T('demo locks after pick (by design)', (window.onboardDemoClassify('Client Meeting'), $('demoSuccessText').textContent.indexOf('$0') >= 0));
 window.startOnboarding();
 window.onboardDemoClassify('Client Meeting');
-T('business pick shows value', $('demoSuccessText').textContent.indexOf('$8.68') >= 0);
+T('business pick shows value', $('demoSuccessText').textContent.indexOf('$' + (12.4 * window.__rateToday()).toFixed(2)) >= 0);
 document.getElementById('onboardOverlay').classList.remove('active');
 
 // ===== CONFETTI =====
@@ -384,6 +384,10 @@ T('top routes render', $('aEnhanced').querySelectorAll('.dest-row').length >= 1 
 T('settings hero cards present', !!$('shRate') && !!$('shVehicle'));
 window.renderSetHero();
 T('rate card populated', $('shRate').textContent.indexOf('$') === 0);
+atDate('2026-03-15T12:00:00', () => { window.renderSetHero(); T('in March the card says $0.725', $('shRate').textContent === '$0.725/mi' && /Jan to Jun 2026/.test($('shRateSub').textContent), $('shRate').textContent + ' ' + $('shRateSub').textContent); });
+atDate('2026-09-15T12:00:00', () => { window.renderSetHero(); T('in September it says $0.76', $('shRate').textContent === '$0.76/mi' && /Jul to Dec 2026/.test($('shRateSub').textContent), $('shRate').textContent + ' ' + $('shRateSub').textContent); });
+T('Settings has a field for each half of 2026, and 2027', !!$('r2026') && !!$('r2026b') && !!$('r2027'));
+window.renderSetHero();
 T('sign out moved to settings foot', document.querySelector('.set-foot .signout-red') !== null);
 
 // ===== BATCH TRIP ENTRY (multi-stop · round trip · repeat dates) =====
