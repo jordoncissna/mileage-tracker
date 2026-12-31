@@ -152,10 +152,10 @@ T('year filter defaults to current year', $('aYear').value === String(new Date()
 
 // ===== WELCOME TOUR =====
 // 7 since the daily-commute screen was removed with the commute concept
-T('7 onboarding screens', document.querySelectorAll('.onboard-screen').length === 7);
-T('7 progress dots', document.querySelectorAll('#onboardDots .onboard-dot').length === 7);
+T('4 onboarding screens', document.querySelectorAll('.onboard-screen').length === 4);
+T('4 progress dots', document.querySelectorAll('#onboardDots .onboard-dot').length === 4);
 T('dots match screens', document.querySelectorAll('#onboardDots .onboard-dot').length === document.querySelectorAll('.onboard-screen').length);
-T('screens are numbered 1..7 with no gap', Array.from(document.querySelectorAll('.onboard-screen')).map(s => s.getAttribute('data-screen')).join(',') === '1,2,3,4,5,6,7');
+T('screens are numbered 1..4 with no gap', Array.from(document.querySelectorAll('.onboard-screen')).map(s => s.getAttribute('data-screen')).join(',') === '1,2,3,4');
 T('onboarding never asks about a commute', !/onbCommute|daily commute/i.test(html));
 T('no fake location-permission screen', html.indexOf('Allow "Milo" to use') < 0);
 T('no fake notification screen', html.indexOf('Send You Notifications') < 0);
@@ -551,14 +551,14 @@ T('sign out moved to settings foot', document.querySelector('.set-foot .signout-
   window.__trips().length = 0;
   window.renderHome();
   const startHtml = $('hStats').innerHTML;
-  T('an empty ledger shows the welcome card, not four zeroes', /Welcome to Milo/.test(startHtml) && !/Miles YTD/.test(startHtml));
+  T('an empty ledger shows the welcome card, not four zeroes', /Welcome to Milo/.test(startHtml) && !/Miles this year/.test(startHtml));
   T('three setup steps are offered', document.querySelectorAll('#hStats .start-step').length === 3);
   T('the first step is logging a trip', /Log your first trip/.test(startHtml));
   T('steps report progress', !!document.querySelector('#hStats .start-count'));
   T('first-run steps are computed from real state', window.firstRunSteps()[0].done === false);
   savedTrips.forEach(t => window.__trips().push(t));
   window.renderHome();
-  T('with trips, the stat cards come back', /Miles YTD/.test($('hStats').innerHTML) && !/Welcome to Milo/.test($('hStats').innerHTML));
+  T('with trips, the stat cards come back', /Miles this year/.test($('hStats').innerHTML) && !/Welcome to Milo/.test($('hStats').innerHTML));
   T('logging a trip ticks the first step', window.firstRunSteps()[0].done === true);
   T('body carries no-trips only while the ledger is empty', !document.body.classList.contains('no-trips'));
   const keep = window.__trips().splice(0, window.__trips().length);
@@ -686,15 +686,15 @@ T('sign out moved to settings foot', document.querySelector('.set-foot .signout-
     fs.readFileSync(path.join(root, 'sw.js'), 'utf8').indexOf('assets/milo-mark.jpg') >= 0);
   // every local asset the markup points at must actually be on disk
   T('every same-origin asset referenced by the app exists', (() => {
-    const refs = (html.match(/(?:src|href)="([^"h#][^":]*?)"/g) || [])
+    const refs = (html.match(/(?:src|href)="([^"h#][^":']*?)"/g) || [])
       .map(m => m.replace(/^(?:src|href)="/, '').replace(/"$/, ''))
       .filter(f => !/^(data:|mailto:|https?:)/.test(f) && f.indexOf("'+") < 0);
-    const missing = refs.filter(f => !fs.existsSync(path.join(root, f.replace(/\/$/, '') || 'index.html')));
+    const missing = refs.filter(f => !fs.existsSync(path.join(root, f.replace(/#.*$/, '').replace(/\/$/, '') || 'index.html')));
     return missing.length === 0 || JSON.stringify(missing);
-  })() === true, JSON.stringify((html.match(/(?:src|href)="([^"h#][^":]*?)"/g) || [])
+  })() === true, JSON.stringify((html.match(/(?:src|href)="([^"h#][^":']*?)"/g) || [])
       .map(m => m.replace(/^(?:src|href)="/, '').replace(/"$/, ''))
       .filter(f => !/^(data:|mailto:|https?:)/.test(f) && f.indexOf("'+") < 0)
-      .filter(f => !fs.existsSync(path.join(root, f.replace(/\/$/, '') || 'index.html')))));
+      .filter(f => !fs.existsSync(path.join(root, f.replace(/#.*$/, '').replace(/\/$/, '') || 'index.html')))));
 
   T('there is an FAQ', fs.existsSync(path.join(root, 'faq.html')));
   const faq = fs.existsSync(path.join(root, 'faq.html')) ? fs.readFileSync(path.join(root, 'faq.html'), 'utf8') : '';
@@ -1111,7 +1111,7 @@ T('sign out moved to settings foot', document.querySelector('.set-foot .signout-
   pillSrc.forEach(rule => {
     const cls = rule.match(/\.p-([a-z]+)/)[1];
     const light = rule.match(/color:(#[0-9a-f]{6})/)[1];
-    const darkRule = html.match(new RegExp('\\\\.p-' + cls + '\\\\s*\\\\{background:rgba\\\\(([\\\\d, ]+),0?\\\\.12\\\\)'));
+    const darkRule = html.match(new RegExp('\\.p-' + cls + '\\s*\\{background:rgba\\(([\\d, ]+),\\s*0?\\.12\\)'));
     const tint = darkRule ? darkRule[1].split(',').map(n => parseFloat(n)) : [255, 255, 255];
     const ratio = cr(srgb(light), over(tint, 0.12, WHITE));
     T('pill ' + cls + ' clears AA on white (' + ratio.toFixed(2) + ':1)', ratio >= AA);
@@ -1119,18 +1119,26 @@ T('sign out moved to settings foot', document.querySelector('.set-foot .signout-
 
   // --text3 in dark mode drives the column headers, month rows and subtotals.
   // Solve against --surface3, the lightest surface it lands on.
-  const darkText3 = (html.match(/--text:#e8edf5; --text2:#8b95a8; --text3:(#[0-9a-f]{6})/) || [])[1];
-  T('the dark theme still declares --text3', !!darkText3);
-  if (darkText3) {
-    [['--bg', '#080b0f'], ['--bg2', '#0d1117'], ['--surface', '#111720'],
-     ['--surface2', '#161e2a'], ['--surface3', '#1c2535']].forEach(([name, bg]) => {
-      const ratio = cr(srgb(darkText3), srgb(bg));
-      T('--text3 clears AA on ' + name + ' (' + ratio.toFixed(2) + ':1)', ratio >= AA);
+  // Read from the stylesheet itself, so a restyle can't leave this checking old
+  // colours.
+  const rootCss = html.slice(html.indexOf(':root {'), html.indexOf('body.light{'));
+  const lightCss = html.slice(html.indexOf('body.light{\n    --bg:'), html.indexOf('</style>'));
+  const tok = (css, n) => (css.match(new RegExp('--' + n + ':(#[0-9a-f]{6})')) || [])[1];
+  T('both themes declare --text3', !!tok(rootCss, 'text3') && !!tok(lightCss, 'text3'));
+  [['dark', rootCss], ['light', lightCss]].forEach(([mode, css]) => {
+    ['bg', 'surface', 'surface2', 'surface3'].forEach(s => {
+      const ratio = cr(srgb(tok(css, 'text3')), srgb(tok(css, s)));
+      T(mode + ' --text3 clears AA on --' + s + ' (' + ratio.toFixed(2) + ':1)', ratio >= AA);
     });
-    // Muted text must stay muted: --text2 is the brighter of the two.
-    T('--text2 is still brighter than --text3, so the hierarchy holds',
-      relLum(srgb('#8b95a8')) > relLum(srgb(darkText3)));
-  }
+    // Muted text must stay muted: --text2 has the stronger contrast of the two.
+    T(mode + ' --text2 still outranks --text3',
+      cr(srgb(tok(css, 'text2')), srgb(tok(css, 'surface'))) > cr(srgb(tok(css, 'text3')), srgb(tok(css, 'surface'))));
+    [['button text', 'on-accent', 'accent'], ['accent text', 'accent', 'surface'],
+     ['small text on the green sign', 'sign-soft', 'sign'], ['error text', 'red', 'surface']].forEach(([what, fg, bg]) => {
+      const ratio = cr(srgb(tok(css, fg)), srgb(tok(css, bg)));
+      T(mode + ' ' + what + ' clears AA (' + ratio.toFixed(2) + ':1)', ratio >= AA);
+    });
+  });
 
   // The ledger prints deductible values in --green on a white row.
   const lightGreen = (html.match(/--green:(#[0-9a-f]{6}); --green-bg/g) || [])
@@ -1139,6 +1147,51 @@ T('sign out moved to settings foot', document.querySelector('.set-foot .signout-
   T('the light theme declares a --green', !!lg);
   if (lg) T('light --green clears AA on white (' + cr(srgb(lg), WHITE).toFixed(2) + ':1)',
     cr(srgb(lg), WHITE) >= AA);
+
+  // ===== FIRST RUN, ICONS, TOOLTIPS =====
+  // The tour's setup step used to write fields nothing reads, so everything a
+  // new owner typed there was thrown away.
+  const LS = window.localStorage;
+  const cfgWas = LS.getItem('ml3_set');
+  window.startOnboarding();
+  window.onboardNext(); window.onboardDemoClassify('Client Meeting'); window.onboardNext();
+  $('onbBiz').value = 'Acme Plumbing'; $('onbVehicle').value = 'F-150'; $('onbHome').value = '9 Oak Ave, Provo, UT';
+  const tripsWas = window.__trips().length;
+  window.onboardNext();
+  const setNow = JSON.parse(LS.getItem('ml3_set') || '{}');
+  T('tour answers are saved where the app reads them',
+    setNow.biz === 'Acme Plumbing' && setNow.vehicle === 'F-150' && setNow.home === '9 Oak Ave, Provo, UT', JSON.stringify(setNow));
+  T('and Settings shows them', $('sBiz').value === 'Acme Plumbing' && $('sVehicle').value === 'F-150' && $('sHomeStreet').value === '9 Oak Ave');
+  window.onboardNext();
+  T('finishing the tour adds nothing to the tax log', window.__trips().length === tripsWas);
+  T('there is no sample-trip writer', typeof window.addSampleTrip === 'undefined' && html.indexOf('addSampleTrip') < 0);
+  window.startOnboarding();
+  T('replaying shows saved answers and an unpicked demo',
+    $('onbBiz').value === 'Acme Plumbing' && !document.querySelector('.onboard-demo-cat.picked') && !$('demoSuccess').classList.contains('show'));
+  $('onbBiz').value = '';
+  window.onboardNext(); window.onboardDemoClassify('Personal (Non-deductible)'); window.onboardNext(); window.onboardNext();
+  T('a blank answer does not wipe a saved one', JSON.parse(LS.getItem('ml3_set')).biz === 'Acme Plumbing');
+  window.closeOnboarding('skip');
+  if (cfgWas) LS.setItem('ml3_set', cfgWas);
+  T("the owner's address is not in the shipped page", html.indexOf('4090 W') < 0);
+  T("a stranger's report does not say Tesla", html.indexOf("vehicle:'Tesla'") < 0);
+
+  const used = Array.from(new Set((html.match(/#i-[a-z]+(?=["'])/g) || [])
+    .concat((html.match(/\bic\('([a-z]+)'\)/g) || []).map(m => '#i-' + m.slice(4, -2)))));
+  const lost = used.filter(u => !document.getElementById(u.slice(1)));
+  T('every icon used is in the sprite', used.length > 20 && lost.length === 0, lost.join(','));
+  T("the fonts are ours, not Google's", html.indexOf('fonts.googleapis.com') < 0 &&
+    sizeOf('assets/fonts/inter.woff2') > 1000 && sizeOf('assets/fonts/overpass.woff2') > 1000);
+
+  const tb = document.createElement('button');
+  tb.setAttribute('title', '<b>5</b> & up');
+  document.body.appendChild(tb);
+  window.showTip(tb);
+  T('a tooltip shows its text as text', $('tip').classList.contains('show') && $('tip').textContent === '<b>5</b> & up' && !$('tip').querySelector('b'));
+  T('the native title is lifted while ours shows', !tb.hasAttribute('title') && tb.getAttribute('aria-label') === '<b>5</b> & up');
+  document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  T('Esc hides it and the title comes back', !$('tip').classList.contains('show') && tb.getAttribute('title') === '<b>5</b> & up');
+  document.body.removeChild(tb);
 
   console.log(`\ndom.test.js: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

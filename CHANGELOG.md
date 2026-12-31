@@ -5,6 +5,40 @@ if a change doesn't alter what you see or what you can trust, it isn't here.
 
 ---
 
+## A new look, and a first day that works
+
+**Milo looks like the road now.** The colours are interstate green and lane-paint
+yellow, the big numbers are set in lettering drawn from US highway signs, and
+your deduction sits on a green road sign with a car that drives through the year.
+Every screen was redone, in light and dark, on phones and computers. The emoji
+buttons are gone, replaced by one drawn set of icons.
+
+**Tooltips explain things.** Point at any button and it says what it does, with
+the keyboard shortcut if it has one. The small **?** beside a figure tells you
+how it was worked out, and on a phone you tap it.
+
+**History shows both ends of every trip.** The start is on one line and the
+destination under it, so you no longer have to drag the column to see where you
+went. The action buttons are quieter, and each one is labelled.
+
+**Signing in and the welcome tour were rebuilt.** The tour is four steps instead
+of seven. Fixing it turned up three things worth knowing:
+
+- **What you typed in the tour was thrown away.** The business name, vehicle and
+  home address were saved somewhere the app never looked. They now go straight
+  into Settings.
+- **Finishing the tour put a made-up trip in your log.** A fake drive with a
+  dollar value has no place in a tax record. It now opens the form for your
+  first real trip instead. If you see an old one in History that you didn't
+  drive, delete it.
+- **New accounts started with your car and your home street filled in as
+  examples.** Neither is in the page any more.
+
+**Small corrections.** The panel on Home called *This week* was really your five
+latest trips, so it is now called **Recent trips** and shows dates. On Analytics,
+the second monthly chart appears only when it has personal miles to split out.
+Fonts load from Milo itself instead of Google.
+
 ## The tax report no longer opens a tab, so nothing can interrupt it
 
 Pressing **Tax-Ready PDF Report** used to open a new browser tab and build the

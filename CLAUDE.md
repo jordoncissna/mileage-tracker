@@ -148,6 +148,18 @@ trip; in multi-stop batches the return distance folds into the last leg.
   driven addresses rank first and are offered even when Places can't answer.
 - `previewLogRoute()` / `drawTripOnMap()` / `drawStraightRoute()` — the live map
   preview behind the log overlay.
+- `showTip()` / `hideTip()` / `hint()` — the one tooltip system (`#tip`). Add
+  `data-tip` (or a plain `title`) to anything; `data-key` adds a shortcut chip.
+  The native `title` is lifted off while ours shows and put back after, so tests
+  can still select on it. `hint(text, about)` is the "?" button, which opens on
+  tap because touch has no hover. Tip text goes in with `textContent`.
+- `ic(name)` — an icon from the `<symbol id="i-…">` sprite at the top of
+  `<body>`. Don't add emoji to the UI. `tests/dom.test.js` fails on a name that
+  isn't in the sprite.
+- `startOnboarding()` / `updateOnboardScreen()` / `saveOnboardingSetup()` — the
+  four-step tour. Setup writes the same `cfg.biz` / `cfg.vehicle` / `cfg.home`
+  that Settings does, and a blank never wipes a saved value. **It must never
+  write a trip**: it used to add a fictional one to a real tax log.
 - `uploadReceipt()` / `receiptUrl()` / `deleteReceipt()` / `shrinkImage()` —
   receipt photos. `addTrip()` captures `pendingReceipt` **before** `clearF()`
   runs, or the chosen photo is discarded between save and upload.
@@ -194,8 +206,15 @@ trip; in multi-stop batches the return distance folds into the last leg.
   on `window` (e.g. `window.addRule = addRule;`) — the inline script runs in its
   own scope.
 - Colors and spacing come from CSS variables in `:root` (dark theme) with a
-  light-mode override in a media query. Don't hardcode hex where a variable
+  `body.light` override. Don't hardcode hex where a variable
   exists. Category colors live in the `PCOLOR` map.
+- **The look is the road.** Interstate green (`--accent`, `--sign`), lane yellow
+  (`--lane`), and the dial and road from the logo (`#scene`, shared by sign-in
+  and the tour). Overpass (`--num`) is for headings and big figures, Inter for
+  everything else; both are self-hosted in `assets/fonts/`. Use Inter for lines
+  with a `·` in them, because Overpass sets that dot tight. The `DESIGN LAYER`
+  section at the end of the stylesheet holds the current look and overrides the
+  older rules above it.
 - **The ledger palette is pinned to WCAG AA by `tests/dom.test.js`**, which
   computes the ratios from the stylesheet rather than a rendered page — edit a
   colour and the suite tells you. The category pills carry a separate
