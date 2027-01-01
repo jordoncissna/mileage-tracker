@@ -11,6 +11,17 @@ const { document } = window;
 
 // ---- stub externals the inline script expects ----
 window.google = { maps: { places: { Autocomplete: function () { return { addListener() {}, getPlace() { return {}; } }; }, AutocompleteService: function () { this.getPlacePredictions = () => {}; } }, Geocoder: function () { this.geocode = () => {}; }, Map: function () { this.addListener = () => {}; }, Marker: function () {}, DirectionsService: function () { this.route = () => {}; }, DirectionsRenderer: function () { this.setMap = () => {}; }, LatLngBounds: function () { this.extend = () => {}; }, geometry: { spherical: { computeDistanceBetween: () => 1609 } }, event: { addListenerOnce: () => {} }, importLibrary: () => Promise.resolve({}) } };
+// The sample trips are from 2026, so the suite runs in December 2026. On the
+// real clock it went red every January 1, when those trips became last year's.
+// The clock still ticks, because trip ids come from Date.now().
+const RealDate = Date;
+const clockShift = new RealDate('2026-12-15T12:00:00').getTime() - RealDate.now();
+function SuiteDate(...a) { return a.length ? new RealDate(...a) : new RealDate(RealDate.now() + clockShift); }
+SuiteDate.prototype = RealDate.prototype;
+SuiteDate.now = () => RealDate.now() + clockShift;
+SuiteDate.parse = RealDate.parse; SuiteDate.UTC = RealDate.UTC;
+global.Date = window.Date = SuiteDate;
+
 window.supabase = { createClient: () => ({ auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }), signInWithPassword: async () => ({}), signUp: async () => ({}), signOut: async () => ({}) }, from: () => ({ select: () => ({ eq: () => ({ order: async () => ({ data: [], error: null }) }) }), insert: async () => ({ data: [{ id: 'x' }], error: null }), update: () => ({ eq: async () => ({ error: null }) }), delete: () => ({ eq: async () => ({ error: null }) }) }) }) };
 window.QRCode = function () {};
 window.initGoogleMaps = window.initGoogleMaps || function () {};
