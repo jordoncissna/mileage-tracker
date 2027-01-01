@@ -1,0 +1,23 @@
+# Builds the drive-detection test app on a Mac, because it can't be built
+# anywhere else, and runs the drive rules against made-up journeys.
+# It signs nothing, publishes nothing and needs no secrets.
+name: iOS drive test
+on:
+  push:
+    paths: ['ios/**', '.github/workflows/ios-drive-test.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Drive rules
+        run: swiftc ios/DriveTest/DriveDetector.swift ios/Checks/main.swift -o "$RUNNER_TEMP/checks" && "$RUNNER_TEMP/checks"
+      - name: Build for iPhone, unsigned
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/DriveTest.xcodeproj -target DriveTest -configuration Debug -sdk iphoneos \
+            SYMROOT="$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO -quiet build
+          plutil -p "$RUNNER_TEMP/build/Debug-iphoneos/DriveTest.app/Info.plist" | grep -A2 -E "UIBackgroundModes|NSLocation|NSMotion"

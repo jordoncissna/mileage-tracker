@@ -16,3 +16,6 @@ mileage-tracker_*.html
 # Env / secrets (never commit real keys)
 .env
 .env.local
+
+# Xcode per-user files
+xcuserdata/
