@@ -123,8 +123,8 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Drive Test";
-				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "So it can notice when you start and finish a drive, even with the phone locked. Nothing leaves this phone.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "To measure how far you drive. Nothing leaves this phone.";
+				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "So it can notice when you start and finish a drive, even with the phone locked. Your drives are saved only on this phone. Apple looks up the place names.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "To measure how far you drive. Your drives are saved only on this phone. Apple looks up the place names.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "To tell driving apart from walking.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -148,8 +148,8 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Drive Test";
-				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "So it can notice when you start and finish a drive, even with the phone locked. Nothing leaves this phone.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "To measure how far you drive. Nothing leaves this phone.";
+				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "So it can notice when you start and finish a drive, even with the phone locked. Your drives are saved only on this phone. Apple looks up the place names.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "To measure how far you drive. Your drives are saved only on this phone. Apple looks up the place names.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "To tell driving apart from walking.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
