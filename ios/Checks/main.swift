@@ -78,6 +78,18 @@ do { // no speed, and hopeless accuracy
     var s = Sim(); s.wake(); s.go(200, 15, jitter: 1, knowsSpeed: false); check("speed is worked out when the phone doesn't give it", s.started == 1)
     s = Sim(); s.wake(); s.go(200, 15, accuracy: 500); check("useless readings never start a drive", s.started == 0 && s.rejected == 1)
 }
+do { // parked, then indoors with no speed readings at all
+    var s = Sim(); s.wake(); s.go(200, 15); s.go(400, 0, jitter: 12, accuracy: 30, knowsSpeed: false)
+    check("a drive still ends when speed readings stop", s.drives.count == 1 && close(s.drives[0].meters, 3_000, 5), "\(s.drives.first?.meters ?? -1)")
+}
+do { // parked, then a brisk walk to the door and around a shop
+    var s = Sim(); s.wake(); s.go(200, 15); s.go(310, 1.7)
+    check("walking away from the car adds no miles", s.drives.count == 1 && close(s.drives[0].meters, 3_000, 5), "\(s.drives.first?.meters ?? -1)")
+}
+do { // stop and go at 4 mph for three minutes in the middle
+    var s = Sim(); s.wake(); s.go(200, 15); s.go(180, 1.8); s.go(200, 15); s.go(310, 0)
+    check("creeping traffic is counted", s.drives.count == 1 && close(s.drives[0].meters, 6_324, 4), "\(s.drives.first?.meters ?? -1)")
+}
 do { // moving the car across the street
     var s = Sim(); s.wake(); s.go(25, 8); s.go(400, 0); check("re-parking is not a trip", s.drives.isEmpty && s.short == 1)
 }

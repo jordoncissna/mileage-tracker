@@ -1,5 +1,5 @@
-# Builds the drive-detection test app on a Mac, because it can't be built
-# anywhere else, and runs the drive rules against made-up journeys.
+# Checks the drive rules against made-up journeys, and builds the test app on a
+# Mac because it can't be built anywhere else.
 # It signs nothing, publishes nothing and needs no secrets.
 name: iOS drive test
 on:
@@ -7,14 +7,21 @@ on:
     paths: ['ios/**', '.github/workflows/ios-drive-test.yml']
 permissions:
   contents: read
+concurrency:
+  group: ios-drive-test-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: swiftc ios/DriveTest/DriveDetector.swift ios/Checks/main.swift -o "$RUNNER_TEMP/checks" && "$RUNNER_TEMP/checks"
   build:
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Drive rules
-        run: swiftc ios/DriveTest/DriveDetector.swift ios/Checks/main.swift -o "$RUNNER_TEMP/checks" && "$RUNNER_TEMP/checks"
       - name: Build for iPhone, unsigned
         run: |
           xcodebuild -version

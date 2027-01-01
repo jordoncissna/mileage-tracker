@@ -41,6 +41,14 @@ Live: https://jordoncissna.github.io/mileage-tracker
   map so `applyMapMode()` can redraw it after a theme rebuild.
 - **Auth email:** Resend SMTP via Supabase.
 
+- **`ios/` is a separate experiment, not part of Milo.** `DriveTest` is a small
+  native app that records whether iOS really wakes an app when the owner drives
+  off, before anything is spent on a phone version. It shares no code, account
+  or data with `index.html`. The rules for what counts as a drive are in
+  `DriveDetector.swift`, kept free of iOS frameworks so `ios/Checks/main.swift`
+  can run made-up journeys through it. `.github/workflows/ios-drive-test.yml`
+  runs those and builds the app, because neither can be done without Swift.
+
 ## Data model
 
 **Supabase `user_prefs` table** (one row per user): `user_id`, `rules` (jsonb),

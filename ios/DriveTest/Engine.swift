@@ -40,11 +40,11 @@ final class Engine: NSObject, ObservableObject, CLLocationManagerDelegate, UNUse
 
     // MARK: Starting up
 
-    func launch(wokenByLocation: Bool, inBackground: Bool) {
+    func launch(wokenByLocation: Bool) {
         drives = read("drives.json", [Drive].self) ?? []
         log = read("log.json", [LogLine].self) ?? []
         detector = read("detector.json", DriveDetector.self) ?? DriveDetector()
-        note(wokenByLocation || inBackground ? "iOS STARTED THE APP BY ITSELF (background)" : "App opened by you")
+        noteWhoOpenedIt(wokenByLocation)
 
         gps.delegate = self
         gps.desiredAccuracy = kCLLocationAccuracyBest
@@ -59,6 +59,23 @@ final class Engine: NSObject, ObservableObject, CLLocationManagerDelegate, UNUse
         listen()
         if detector.state != .idle { note("Picking up where it left off"); gpsStart() }
         publish()
+    }
+
+    /// The one fact this test exists to record. At launch iOS says "background"
+    /// even when a person tapped the icon, so wait and see if a screen appears.
+    private func noteWhoOpenedIt(_ wokenByLocation: Bool) {
+        if wokenByLocation { note("iOS STARTED THE APP BY ITSELF"); return }
+        var settled = false
+        var watcher: NSObjectProtocol?
+        let settle: (String) -> Void = { [weak self] text in
+            guard !settled else { return }
+            settled = true
+            if let w = watcher { NotificationCenter.default.removeObserver(w) }
+            self?.note(text)
+        }
+        watcher = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification,
+                                                         object: nil, queue: .main) { _ in settle("App opened by you") }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { settle("iOS STARTED THE APP BY ITSELF") }
     }
 
     func askPermission() {

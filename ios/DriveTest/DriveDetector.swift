@@ -46,7 +46,7 @@ struct DriveDetector: Codable {
     // The dials. Change these, not the logic.
     static let drivingSpeed = 6.7        // 15 mph: faster than running
     static let automotiveSpeed = 3.5     // 8 mph is enough if iOS also says "automotive"
-    static let movingSpeed = 1.5
+    static let movingSpeed = 2.2         // 5 mph: faster than walking in from the car
     static let checkFor: TimeInterval = 180
     static let parkedAfter: TimeInterval = 300   // long lights and traffic are shorter
     static let lostAfter: TimeInterval = 900     // no GPS at all for this long ends it
@@ -63,7 +63,6 @@ struct DriveDetector: Codable {
     private var last: Fix?
     private var lastMoving: Fix?
     private var meters = 0.0
-    private var metersWhenMoving = 0.0
     private var missed = 0.0
 
     var metersSoFar: Double { meters + missed }
@@ -89,28 +88,31 @@ struct DriveDetector: Codable {
         if state == .driving, let l = last, f.t.timeIntervalSince(l.t) > Self.lostAfter { return finish() }
 
         let here = Place(lat: f.lat, lon: f.lon)
-        var step = 0.0, speed = f.speed
-        if let l = last {
-            let dt = f.t.timeIntervalSince(l.t)
-            step = metersBetween(Place(lat: l.lat, lon: l.lon), here)
-            if speed < 0 { speed = step / dt }
-            if step / dt > 60 { return .nothing }   // 134 mph: a GPS jump, not a car
+        if let l = last, metersBetween(Place(lat: l.lat, lon: l.lon), here) / f.t.timeIntervalSince(l.t) > 60 {
+            return .nothing   // 134 mph: a GPS jump, not a car
         }
-
-        // Standing still, GPS wanders. Only count ground covered while moving,
-        // or across a gap such as a tunnel.
-        let gap = last.map { f.t.timeIntervalSince($0.t) > 20 } ?? false
-        if speed >= Self.movingSpeed || (gap && step > 100) { meters += step }
+        // Distance is always measured from the last point we were really moving.
+        // Standing still, GPS wanders; this way none of that wandering counts,
+        // while creeping traffic and tunnels are picked up when the car moves on.
+        var speed = f.speed, moving = f.speed >= Self.movingSpeed, moved = 0.0
+        if let m = lastMoving {
+            moved = metersBetween(Place(lat: m.lat, lon: m.lon), here)
+            let gap = last.map { f.t.timeIntervalSince($0.t) > 20 } ?? false
+            if gap && moved > max(150, 2 * f.accuracy) { moving = true }
+            // Indoors the phone often stops reporting speed. Then only a clear
+            // change of place counts, or a parked drive would never end.
+            if f.speed < 0 && moved > max(30, 2 * f.accuracy) {
+                moving = true
+                speed = moved / f.t.timeIntervalSince(m.t)
+            }
+        }
         if origin == nil { origin = here; startedAt = f.t }
         last = f
-        if speed >= Self.movingSpeed || lastMoving == nil || (gap && step > 100) {
-            lastMoving = f
-            metersWhenMoving = meters
-        }
+        if moving || lastMoving == nil { meters += moved; lastMoving = f }
 
         if state == .checking {
             let fast = speed >= Self.drivingSpeed || (automotive && speed >= Self.automotiveSpeed)
-            fastCount = fast ? fastCount + 1 : 0
+            if fast { fastCount += 1 } else if speed >= 0 { fastCount = 0 }   // unknown is not slow
             if fastCount >= 3 {
                 state = .driving
                 if let p = parked, let o = origin {
@@ -145,8 +147,8 @@ struct DriveDetector: Codable {
         guard let o = origin, let m = lastMoving else { return .tooShort }
         let end = Place(lat: m.lat, lon: m.lon)
         parked = end
-        let total = metersWhenMoving + missed
+        let total = meters + missed
         guard total >= Self.shortestDrive else { return .tooShort }
-        return .ended(Drive(start: startedAt, end: m.t, from: o, to: end, meters: metersWhenMoving, missedMeters: missed))
+        return .ended(Drive(start: startedAt, end: m.t, from: o, to: end, meters: meters, missedMeters: missed))
     }
 }

@@ -5,7 +5,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ app: UIApplication,
                      didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // Must happen here, not in a view: when iOS wakes the app there is no screen.
-        Engine.shared.launch(wokenByLocation: options?[.location] != nil, inBackground: app.applicationState == .background)
+        Engine.shared.launch(wokenByLocation: options?[.location] != nil)
         return true
     }
 }
